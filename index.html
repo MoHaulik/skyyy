@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dimensional Tuner — Opus III</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;300;400;500;600&family=Cormorant+Garamond:ital,wght@1,300;1,400&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<style>
+  :root {
+    --void: #050505;
+    --obsidian: #0a0a09;
+    --char: #18181b;
+    --char-2: #25241f;
+    --alum: #d0cbc1;
+    --alum-dark: #5a5854;
+    --champ: #c8a86b;
+    --champ-bright: #e8c98a;
+    --warm-white: #f5f3ee;
+    --mute: #7c7975;
+    --hush: #3a3833;
+    --ease: 0.7s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+
+  body {
+    overflow: hidden;
+    background: var(--void);
+    font-family: 'Archivo', sans-serif;
+    color: var(--warm-white);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #overlay {
+    position: fixed; inset: 0; z-index: 10;
+    background:
+      radial-gradient(ellipse 80% 60% at 30% 20%, #1a1814 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 90%, #1f1a14 0%, transparent 55%),
+      linear-gradient(180deg, #0a0a09 0%, #050504 100%);
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: clamp(20px, 3vw, 40px) clamp(24px, 4vw, 64px);
+    overflow: hidden;
+  }
+
+  /* Film grain */
+  #overlay::before {
+    content: '';
+    position: absolute; inset: -2px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.78  0 0 0 0 0.66  0 0 0 0 0.42  0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.05;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+  }
+
+  /* Subtle scanlines for that hardware feel */
+  #overlay::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent 0, transparent 3px, rgba(255,255,255,0.012) 3px, rgba(255,255,255,0.012) 4px);
+    pointer-events: none;
+    mix-blend-mode: overlay;
+  }
+
+  .strip {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 500;
+    letter-spacing: 0.32em;
+    color: var(--mute);
+    text-transform: uppercase;
+    position: relative; z-index: 2;
+  }
+  .strip .l, .strip .r { display: flex; align-items: center; gap: 14px; }
+  .strip .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--champ);
+    box-shadow: 0 0 10px var(--champ);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  .strip .hair { width: 32px; height: 1px; background: rgba(200,168,107,0.4); }
+  @keyframes pulse {
+    0%,100% { opacity: 0.55; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+
+  .main {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: clamp(28px, 4vw, 56px);
+    text-align: center;
+    position: relative; z-index: 2;
+    animation: rise 1.2s var(--ease) both;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 500;
+    letter-spacing: 0.5em;
+    color: var(--champ);
+    text-transform: uppercase;
+    text-indent: 0.5em;
+    border: 1px solid rgba(200,168,107,0.25);
+    padding: 9px 22px 9px 24px;
+    border-radius: 999px;
+    background: rgba(200,168,107,0.03);
+  }
+
+  h1 {
+    font-family: 'Archivo', sans-serif;
+    font-size: clamp(56px, 11vw, 132px);
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    line-height: 0.92;
+    color: var(--warm-white);
+  }
+  h1 em {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic; font-weight: 300;
+    color: var(--champ);
+    display: block;
+    letter-spacing: -0.02em;
+    margin-top: -0.08em;
+  }
+
+  p.tagline {
+    color: var(--mute);
+    font-size: clamp(13px, 1.3vw, 16px);
+    font-weight: 300;
+    letter-spacing: 0.015em;
+    line-height: 1.7;
+    max-width: 460px;
+  }
+
+  /* === The Dial === */
+  .dial {
+    position: relative;
+    width: clamp(180px, 22vw, 240px);
+    height: clamp(180px, 22vw, 240px);
+    border: none; padding: 0; cursor: pointer; outline: none;
+    background: radial-gradient(circle at 50% 30%, #1f1d19 0%, #0a0908 70%);
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 1px rgba(200,168,107,0.18) inset,
+      0 1px 0 rgba(255,255,255,0.05) inset,
+      0 30px 80px rgba(0,0,0,0.7),
+      0 12px 30px rgba(0,0,0,0.5),
+      0 0 60px rgba(200,168,107,0.04);
+    display: grid; place-items: center;
+    transition: transform var(--ease), box-shadow var(--ease);
+  }
+
+  /* Brushed aluminum conic ring */
+  .dial::before {
+    content: '';
+    position: absolute; inset: 7%;
+    border-radius: 50%;
+    background: conic-gradient(from 35deg,
+      #6a6258 0deg, #e8dcc4 45deg, #4a443c 90deg,
+      #f0e4cc 140deg, #6a6258 180deg, #e8dcc4 225deg,
+      #4a443c 275deg, #f0e4cc 320deg, #6a6258 360deg);
+    opacity: 0.32;
+    -webkit-mask: radial-gradient(circle, transparent 64%, #000 66%);
+            mask: radial-gradient(circle, transparent 64%, #000 66%);
+    transition: opacity var(--ease);
+  }
+
+  /* Inner obsidian face */
+  .dial::after {
+    content: '';
+    position: absolute; inset: 13%;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 28%, #1a1815 0%, #050403 100%);
+    box-shadow:
+      0 2px 8px rgba(0,0,0,0.9) inset,
+      0 -1px 1px rgba(255,255,255,0.04) inset,
+      0 0 0 1px rgba(200,168,107,0.18) inset;
+  }
+
+  .dial .cap {
+    position: relative; z-index: 2;
+    color: var(--champ);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.55em;
+    text-indent: 0.55em;
+    text-transform: uppercase;
+    transition: color 0.5s ease, transform var(--ease);
+  }
+  .dial .tick {
+    position: absolute;
+    top: 9%; left: 50%;
+    width: 2px; height: 14px;
+    background: var(--champ);
+    box-shadow: 0 0 8px var(--champ), 0 0 2px var(--warm-white);
+    transform: translateX(-50%);
+    border-radius: 1px;
+    z-index: 3;
+  }
+
+  .dial:hover { transform: rotate(18deg); }
+  .dial:hover::before { opacity: 0.5; }
+  .dial:hover .cap { color: var(--champ-bright); transform: rotate(-18deg); }
+  .dial:active { transform: rotate(18deg) scale(0.96); }
+
+  .footer {
+    display: flex; justify-content: space-between; align-items: end;
+    position: relative; z-index: 2;
+  }
+  .footer .meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 500;
+    letter-spacing: 0.28em;
+    color: var(--alum-dark);
+    text-transform: uppercase;
+  }
+  .footer .meta .v { color: var(--champ); }
+  .footer .meta .ar {
+    color: var(--warm-white);
+    border-bottom: 1px solid rgba(245,243,238,0.2);
+    padding-bottom: 4px;
+  }
+
+  /* Subtle hairlines in corners — engineering blueprint feel */
+  .crosshair {
+    position: absolute;
+    width: 22px; height: 22px;
+    pointer-events: none;
+  }
+  .crosshair::before, .crosshair::after {
+    content: ''; position: absolute;
+    background: rgba(200,168,107,0.35);
+  }
+  .crosshair::before { width: 100%; height: 1px; top: 50%; }
+  .crosshair::after { width: 1px; height: 100%; left: 50%; }
+  .ch-tl { top: 16px; left: 16px; }
+  .ch-tr { top: 16px; right: 16px; }
+  .ch-bl { bottom: 16px; left: 16px; }
+  .ch-br { bottom: 16px; right: 16px; }
+
+  @media (max-width: 600px) {
+    h1 { letter-spacing: -0.03em; }
+    .strip, .footer .meta { font-size: 9px; letter-spacing: 0.25em; }
+  }
+</style>
+</head>
+<body>
+
+<div id="overlay">
+  <div class="crosshair ch-tl"></div>
+  <div class="crosshair ch-tr"></div>
+  <div class="crosshair ch-bl"></div>
+  <div class="crosshair ch-br"></div>
+
+  <header class="strip">
+    <div class="l">
+      <span class="dot"></span>
+      <span>DT·01 / Dimensional Tuner</span>
+    </div>
+    <div class="r">
+      <span>System ready</span>
+      <span class="hair"></span>
+      <span>MMXXVI</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <span class="eyebrow">Opus · No. III</span>
+    <h1>Dimensional<em>Tuner</em></h1>
+    <p class="tagline">A precision instrument for tuning between parallel frequencies of reality —<br>then dialling how far each one is permitted to bleed in.</p>
+    <button class="dial" id="start-btn" aria-label="Engage">
+      <span class="tick"></span>
+      <span class="cap">Engage</span>
+    </button>
+  </div>
+
+  <footer class="footer">
+    <div class="meta">N 55.6761° &nbsp; E 12.5683° &nbsp; <span class="v">▲</span> Hovedstaden</div>
+    <div class="meta"><span class="ar">↗ Enter immersive</span></div>
+  </footer>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ── Shared shader uniforms ────────────────────────────────────────────────
+const customUniforms = {
+  uFadeZ: { value: 0.0 },
+  uFadeWidth: { value: 4.0 },
+  uTime: { value: 0.0 },
+  uTuningNoise: { value: 0.0 }
+};
+
+const STATIONS = [
+  { name: "88.3 FM - Vice City",  freq: "88.3",  short: "Vice City",  id: 0, theme: "synth", baseColor: 0xff00ff },
+  { name: "94.5 FM - Deep Space", freq: "94.5",  short: "Deep Space", id: 1, theme: "space", baseColor: 0x220055 },
+  { name: "102.1 FM - The Abyss", freq: "102.1", short: "The Abyss",  id: 2, theme: "water", baseColor: 0x004466 },
+  { name: "107.9 FM - Zen Garden",freq: "107.9", short: "Zen Garden", id: 3, theme: "zen",   baseColor: 0xffaa88 }
+];
+
+// ── Controller selection / clap-exit constants ────────────────────────────
+let clapStart = 0;
+const CLAP_DIST = 0.15, CLAP_TIME = 4000;
+function checkClap(ctrls, exitFn){
+  if (ctrls.length < 2){ clapStart = 0; return; }
+  const c1 = ctrls[0], c2 = ctrls[1];
+  if (c1.position.lengthSq() === 0 && c2.position.lengthSq() === 0){ clapStart = 0; return; }
+  if (c1.position.distanceTo(c2.position) <= CLAP_DIST){
+    if (!clapStart) clapStart = Date.now();
+    else if (Date.now() - clapStart >= CLAP_TIME){ exitFn(); clapStart = 0; }
+  } else clapStart = 0;
+}
+
+const SELECT_TIME = 4000, HOLD_TIME = 2500;
+let isControllerSelection = false, activeController = null;
+let ctrlHoldStart = {}, selectionStart = 0;
+
+let scene, camera, renderer, raycaster, clock, xrSession;
+let controllers = [], rayLine, reticle, hud;
+let knobEnvMap = null;
+
+// Interactables & environments
+let interactables = [];
+let sliders = {
+  immersion: { group: null, knob: null, val: 0.5 },
+  tuner: { group: null, knob: null, val: 0.0 }
+};
+let isDragging = null;
+
+let environmentGroups = [];
+let envObjects = [];
+let staticDome;
+
+init();
+
+function init(){
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 100);
+  raycaster = new THREE.Raycaster();
+  clock = new THREE.Clock();
+
+  renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.xr.enabled = true;
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dl = new THREE.DirectionalLight(0xfff1d6, 1.2);
+  dl.position.set(1.5, 4, 2);
+  scene.add(dl);
+  const fill = new THREE.DirectionalLight(0xb8d4ff, 0.45);
+  fill.position.set(-2, 2, 1);
+  scene.add(fill);
+
+  knobEnvMap = createKnobEnvMap();
+
+  buildHUD();
+
+  document.getElementById('start-btn').addEventListener('click', startXR);
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+}
+
+// ── PMREM env map: warm studio lighting for the knobs ─────────────────────
+function createKnobEnvMap(){
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.00, '#2c2620');
+  g.addColorStop(0.35, '#16130f');
+  g.addColorStop(0.75, '#080706');
+  g.addColorStop(1.00, '#030302');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+
+  const spots = [
+    { x: 110, y: 70,  r: 95,  c: 'rgba(238,210,150,0.85)' },
+    { x: 290, y: 50,  r: 70,  c: 'rgba(220,184,120,0.55)' },
+    { x: 420, y: 90,  r: 80,  c: 'rgba(200,168,107,0.5)' },
+    { x: 256, y: 220, r: 140, c: 'rgba(120,100,70,0.35)' }
+  ];
+  spots.forEach(s => {
+    const r = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+    r.addColorStop(0, s.c);
+    r.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, 512, 256);
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt = pmrem.fromEquirectangular(tex);
+  tex.dispose();
+  pmrem.dispose();
+  return rt.texture;
+}
+
+// ── HUD ───────────────────────────────────────────────────────────────────
+function buildHUD(){
+  hud = new THREE.Group();
+  hud.position.set(0, 1.62, -0.6);
+  scene.add(hud);
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 360;
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.05, 0.315),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+  );
+  hud.add(mesh);
+  hud.userData = { canvas: c, ctx: c.getContext('2d'), tex };
+}
+
+function rRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r); ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h); ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r); ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y); ctx.closePath();
+}
+
+function updateHUD(){
+  const { canvas, ctx, tex } = hud.userData;
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // — Panel: deep obsidian with subtle warm vignette
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(20,18,15,0.92)');
+  grad.addColorStop(1, 'rgba(8,7,6,0.95)');
+  ctx.fillStyle = grad;
+  rRect(ctx, 4, 4, W-8, H-8, 6); ctx.fill();
+
+  // Champagne hairline border
+  ctx.strokeStyle = 'rgba(200,168,107,0.45)';
+  ctx.lineWidth = 1.5;
+  rRect(ctx, 4, 4, W-8, H-8, 6); ctx.stroke();
+
+  // Inset hairline
+  ctx.strokeStyle = 'rgba(200,168,107,0.08)';
+  ctx.lineWidth = 1;
+  rRect(ctx, 16, 16, W-32, H-32, 3); ctx.stroke();
+
+  // Corner crosshairs
+  drawHudCrosshairs(ctx, W, H);
+
+  if (clapStart > 0)            drawClapState(ctx, W, H);
+  else if (isControllerSelection) drawSelectionState(ctx, W, H);
+  else                            drawMainHUD(ctx, W, H);
+
+  tex.needsUpdate = true;
+}
+
+function drawHudCrosshairs(ctx, W, H){
+  ctx.strokeStyle = 'rgba(200,168,107,0.5)';
+  ctx.lineWidth = 1;
+  const m = 28, s = 10;
+  const pts = [[m,m],[W-m,m],[m,H-m],[W-m,H-m]];
+  pts.forEach(([x,y]) => {
+    ctx.beginPath();
+    ctx.moveTo(x-s, y); ctx.lineTo(x+s, y);
+    ctx.moveTo(x, y-s); ctx.lineTo(x, y+s);
+    ctx.stroke();
+  });
+}
+
+function drawClapState(ctx, W, H){
+  const prog = Math.min(1, (Date.now()-clapStart)/CLAP_TIME);
+  ctx.fillStyle = '#f5f3ee';
+  ctx.font = '300 56px Archivo, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Hold to close', W/2, H/2 - 30);
+  ctx.fillStyle = '#7c7975';
+  ctx.font = '500 14px "JetBrains Mono", monospace';
+  ctx.fillText('CLAP · ' + Math.round(prog*100) + '%', W/2, H/2 + 28);
+  // Progress hairline
+  ctx.fillStyle = 'rgba(200,168,107,0.15)';
+  rRect(ctx, 140, H/2 + 60, W-280, 3, 1.5); ctx.fill();
+  ctx.fillStyle = '#c8a86b';
+  rRect(ctx, 140, H/2 + 60, (W-280)*prog, 3, 1.5); ctx.fill();
+}
+
+function drawSelectionState(ctx, W, H){
+  ctx.fillStyle = '#f5f3ee';
+  ctx.font = '300 56px Archivo, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Raise the hand you wish to tune with', W/2, H/2 - 10);
+  ctx.fillStyle = '#c8a86b';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillText('AWAITING INPUT · 0' + Math.max(1, Math.ceil((SELECT_TIME - (clock.getElapsedTime() - selectionStart)*1000)/1000)), W/2, H/2 + 50);
+}
+
+function drawMainHUD(ctx, W, H){
+  const id = Math.round(sliders.tuner.val);
+  const station = STATIONS[id];
+  const offset = Math.abs(sliders.tuner.val - id);
+  const isStatic = offset > 0.15;
+
+  // === Top row: meta strip ===
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#5a5854';
+  ctx.fillText('DT·01 / DIMENSIONAL TUNER', 44, 38);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#5a5854';
+  ctx.fillText('FM RECEIVER · OPUS III', W-100, 38);
+  // Live status dot + label
+  ctx.fillStyle = isStatic ? '#5a5854' : '#c8a86b';
+  ctx.beginPath(); ctx.arc(W-80, 47, 4, 0, Math.PI*2); ctx.fill();
+  if (!isStatic){
+    ctx.shadowColor = '#c8a86b'; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(W-80, 47, 4, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.fillStyle = isStatic ? '#5a5854' : '#c8a86b';
+  ctx.textAlign = 'left';
+  ctx.fillText(isStatic ? 'SEEK' : 'LIVE', W-66, 38);
+
+  // Divider hairline
+  ctx.strokeStyle = 'rgba(200,168,107,0.18)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(44, 74); ctx.lineTo(W-44, 74); ctx.stroke();
+
+  // === Main display: frequency (left) + station name (right) ===
+  const jx = isStatic ? (Math.random()-0.5)*8 : 0;
+  const jy = isStatic ? (Math.random()-0.5)*5 : 0;
+
+  // FREQ label
+  ctx.fillStyle = '#5a5854';
+  ctx.font = '500 12px "JetBrains Mono", monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('FREQUENCY', 44, 96);
+
+  // Big frequency number
+  ctx.fillStyle = isStatic ? '#5a5854' : '#f5f3ee';
+  ctx.font = '200 110px Archivo, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const freqText = isStatic ? '—·—' : station.freq;
+  ctx.fillText(freqText, 44 + jx, 168 + jy);
+
+  // FM suffix
+  const freqWidth = ctx.measureText(freqText).width;
+  ctx.fillStyle = '#c8a86b';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('FM', 44 + freqWidth + 18, 210);
+
+  // Station name (right)
+  ctx.fillStyle = '#5a5854';
+  ctx.font = '500 12px "JetBrains Mono", monospace';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('CHANNEL', W-44, 96);
+
+  ctx.fillStyle = isStatic ? '#5a5854' : '#f5f3ee';
+  ctx.font = '300 italic 44px "Cormorant Garamond", serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isStatic ? 'seeking signal…' : station.short, W-44, 168);
+
+  // === Tuning scale (horizontal scrubber with tick marks) ===
+  drawTuningScale(ctx, W, H, sliders.tuner.val, isStatic);
+
+  // === Boundary / Field readout ===
+  drawFieldReadout(ctx, W, H, sliders.immersion.val);
+}
+
+function drawTuningScale(ctx, W, H, tunerVal, isStatic){
+  const sx = 44, sy = 252, sw = W - 88;
+  // Track
+  ctx.strokeStyle = 'rgba(200,168,107,0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx+sw, sy); ctx.stroke();
+
+  // Minor ticks every 1/30 of range
+  ctx.strokeStyle = 'rgba(200,168,107,0.18)';
+  for (let i = 0; i <= 30; i++){
+    const tx = sx + (i/30) * sw;
+    ctx.beginPath();
+    ctx.moveTo(tx, sy-3); ctx.lineTo(tx, sy+3); ctx.stroke();
+  }
+
+  // Major station ticks + labels
+  STATIONS.forEach((s, i) => {
+    const tx = sx + (i/3) * sw;
+    const active = !isStatic && Math.round(tunerVal) === i;
+    ctx.strokeStyle = active ? '#e8c98a' : '#c8a86b';
+    ctx.lineWidth = active ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, sy-9); ctx.lineTo(tx, sy+9); ctx.stroke();
+
+    ctx.fillStyle = active ? '#e8c98a' : '#7c7975';
+    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(s.freq, tx, sy + 14);
+  });
+
+  // Needle (current position)
+  const nx = sx + (tunerVal/3) * sw;
+  // Glow
+  ctx.shadowColor = '#f5f3ee'; ctx.shadowBlur = 10;
+  ctx.strokeStyle = '#f5f3ee';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(nx, sy-14); ctx.lineTo(nx, sy+14); ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Center disc on needle
+  ctx.fillStyle = '#f5f3ee';
+  ctx.beginPath(); ctx.arc(nx, sy, 3, 0, Math.PI*2); ctx.fill();
+}
+
+function drawFieldReadout(ctx, W, H, val){
+  const sy = 314;
+  // Label
+  ctx.fillStyle = '#5a5854';
+  ctx.font = '500 12px "JetBrains Mono", monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('FIELD · BLEED', 44, sy);
+
+  // Track
+  const bx = 200, bw = W - 360;
+  ctx.fillStyle = 'rgba(200,168,107,0.1)';
+  rRect(ctx, bx, sy-2, bw, 4, 2); ctx.fill();
+
+  // Fill from center (0.5 is center)
+  const fromCenter = val - 0.5; // -0.5 to +0.5
+  const cx = bx + bw/2;
+  const fillW = Math.abs(fromCenter) * bw;
+  const fillX = fromCenter >= 0 ? cx : cx - fillW;
+  ctx.fillStyle = '#c8a86b';
+  rRect(ctx, fillX, sy-2, fillW, 4, 2); ctx.fill();
+
+  // Center hairmark
+  ctx.fillStyle = '#7c7975';
+  rRect(ctx, cx - 0.5, sy-6, 1, 12, 0.5); ctx.fill();
+
+  // Knob indicator
+  const kx = bx + val * bw;
+  ctx.fillStyle = '#f5f3ee';
+  ctx.beginPath(); ctx.arc(kx, sy, 5, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#c8a86b'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(kx, sy, 5, 0, Math.PI*2); ctx.stroke();
+
+  // Percentage
+  const pct = Math.round((val - 0.5) * 200);
+  const sign = pct > 0 ? '+' : (pct < 0 ? '−' : '');
+  const display = sign + Math.abs(pct).toString().padStart(2, '0') + '%';
+  ctx.fillStyle = '#f5f3ee';
+  ctx.font = '500 18px "JetBrains Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText(display, W-44, sy);
+}
+
+// ── Audio (unchanged synthesis core) ──────────────────────────────────────
+let audioCtx;
+const Radio = {
+  masterGain: null, noiseGain: null, stationGains: [],
+  oscillators: [], intervals: [],
+  init() {
+    if (audioCtx) return;
+    try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ return; }
+    this.masterGain = audioCtx.createGain();
+    this.masterGain.gain.value = 0.5;
+    this.masterGain.connect(audioCtx.destination);
+
+    this.noiseGain = audioCtx.createGain();
+    this.noiseGain.gain.value = 0.0;
+    this.noiseGain.connect(this.masterGain);
+
+    const bufferSize = audioCtx.sampleRate * 2;
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+    const noiseSrc = audioCtx.createBufferSource();
+    noiseSrc.buffer = noiseBuffer; noiseSrc.loop = true;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass'; filter.frequency.value = 1000; filter.Q.value = 0.5;
+    noiseSrc.connect(filter); filter.connect(this.noiseGain);
+    noiseSrc.start();
+
+    for(let i=0; i<4; i++){
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.0;
+      gain.connect(this.masterGain);
+      this.stationGains.push(gain);
+    }
+
+    // Station 0: Synthwave
+    this.intervals.push(setInterval(() => {
+      if(this.stationGains[0].gain.value < 0.01) return;
+      const notes = [220, 277.18, 329.63, 415.30];
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = notes[Math.floor(Math.random() * notes.length)] * (Math.random() > 0.5 ? 2 : 1);
+      osc.connect(env); env.connect(this.stationGains[0]);
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.1, t + 0.05);
+      env.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.start(t); osc.stop(t + 0.35);
+    }, 150));
+
+    // Station 1: Deep Space
+    const spaceDrone = audioCtx.createOscillator();
+    spaceDrone.type = 'sine'; spaceDrone.frequency.value = 55;
+    spaceDrone.connect(this.stationGains[1]); spaceDrone.start();
+    this.intervals.push(setInterval(() => {
+      if(this.stationGains[1].gain.value < 0.01) return;
+      if(Math.random() > 0.3) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 800 + Math.random() * 2000;
+      osc.connect(env); env.connect(this.stationGains[1]);
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.05, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      osc.start(t); osc.stop(t + 0.6);
+    }, 400));
+
+    // Station 2: Abyss
+    const abyssFilter = audioCtx.createBiquadFilter();
+    abyssFilter.type = 'lowpass'; abyssFilter.frequency.value = 200;
+    const abyssNoise = audioCtx.createBufferSource();
+    abyssNoise.buffer = noiseBuffer; abyssNoise.loop = true;
+    abyssNoise.connect(abyssFilter); abyssFilter.connect(this.stationGains[2]);
+    abyssNoise.start();
+
+    // Station 3: Zen
+    this.intervals.push(setInterval(() => {
+      if(this.stationGains[3].gain.value < 0.01) return;
+      if(Math.random() > 0.4) return;
+      const penta = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = penta[Math.floor(Math.random() * penta.length)] * 2;
+      osc.connect(env); env.connect(this.stationGains[3]);
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.15, t + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.001, t + 2.0);
+      osc.start(t); osc.stop(t + 2.1);
+    }, 600));
+  },
+  update(tuneVal) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const stationIdx = Math.round(tuneVal);
+    const offset = Math.abs(tuneVal - stationIdx);
+    const staticVol = THREE.MathUtils.smoothstep(offset, 0.05, 0.35) * 0.4;
+    this.noiseGain.gain.setTargetAtTime(staticVol, now, 0.05);
+    customUniforms.uTuningNoise.value = staticVol * 2.5;
+    for(let i=0; i<4; i++){
+      const dist = Math.abs(tuneVal - i);
+      let vol = 1.0 - THREE.MathUtils.smoothstep(dist, 0.0, 0.4);
+      if (dist > 0.4) vol = 0;
+      this.stationGains[i].gain.setTargetAtTime(vol * 0.8, now, 0.05);
+      if (environmentGroups[i]) environmentGroups[i].userData.opacityTarget = vol;
+    }
+  }
+};
+
+// ── XR session ────────────────────────────────────────────────────────────
+async function startXR(){
+  if (!navigator.xr){ alert('WebXR not available'); return; }
+  try {
+    const ok = await navigator.xr.isSessionSupported('immersive-ar');
+    if (!ok){ document.querySelector('.dial .cap').textContent = 'AR n/a'; return; }
+    xrSession = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures:['local-floor'], optionalFeatures:['hand-tracking']
+    });
+    await renderer.xr.setSession(xrSession);
+    xrSession.addEventListener('end', onSessionEnd);
+    setupControllers();
+    document.getElementById('overlay').style.display = 'none';
+
+    Radio.init();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    await document.fonts.ready;
+
+    renderer.setAnimationLoop(render);
+    isControllerSelection = true;
+    selectionStart = clock.getElapsedTime();
+    ctrlHoldStart = {};
+    activeController = null;
+  } catch(e){ console.error(e); }
+}
+
+function processControllerSelection(){
+  if (!isControllerSelection || !controllers.length) return;
+  const elapsed = (clock.getElapsedTime() - selectionStart) * 1000;
+  let bestY = -Infinity, bestIdx = -1;
+  controllers.forEach((c, i) => {
+    if (c.visible && c.position.lengthSq() > 0 && c.position.y > bestY){
+      bestY = c.position.y; bestIdx = i;
+    }
+  });
+  if (bestIdx >= 0){
+    const c = controllers[bestIdx];
+    const inFront = c.position.z > -0.8 && c.position.z < -0.2 && Math.abs(c.position.x) < 0.4;
+    if (inFront){
+      if (!ctrlHoldStart[bestIdx]) ctrlHoldStart[bestIdx] = clock.getElapsedTime();
+      if ((clock.getElapsedTime() - ctrlHoldStart[bestIdx]) * 1000 >= HOLD_TIME){
+        return confirmController(bestIdx);
+      }
+    } else ctrlHoldStart[bestIdx] = null;
+  }
+  if (elapsed > SELECT_TIME) confirmController(bestIdx >= 0 ? bestIdx : 0);
+}
+
+function confirmController(idx){
+  isControllerSelection = false;
+  setActive(controllers[idx]);
+  startGame();
+}
+
+function onSessionEnd(){
+  document.getElementById('overlay').style.display = 'grid';
+  renderer.setAnimationLoop(null);
+  xrSession = null; activeController = null; controllers = [];
+  clapStart = 0; isControllerSelection = false;
+
+  environmentGroups.forEach(g => scene.remove(g));
+  environmentGroups = []; envObjects = [];
+
+  if (sliders.immersion.group) scene.remove(sliders.immersion.group);
+  if (sliders.tuner.group) scene.remove(sliders.tuner.group);
+  if (staticDome) scene.remove(staticDome);
+  interactables = [];
+}
+
+function exitXR(){ if (xrSession) xrSession.end(); }
+
+function setupControllers(){
+  controllers = [];
+  for (let i = 0; i < 2; i++){
+    const c = renderer.xr.getController(i);
+    c.addEventListener('selectstart', () => {
+      if (isControllerSelection) return;
+      if (c !== activeController) return;
+      handleTriggerDown();
+    });
+    c.addEventListener('selectend', () => {
+      if (isControllerSelection) return;
+      if (c !== activeController) return;
+      handleTriggerUp();
+    });
+    scene.add(c); controllers.push(c);
+  }
+
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0,0,0,-2], 3));
+  rayLine = new THREE.Line(rg, new THREE.LineBasicMaterial({ color:0xc8a86b, transparent:true, opacity:0.75 }));
+
+  reticle = new THREE.Mesh(
+    new THREE.RingGeometry(0.013, 0.017, 32),
+    new THREE.MeshBasicMaterial({ color:0xc8a86b, transparent:true, opacity:0.95, side:THREE.DoubleSide, depthTest:false })
+  );
+  reticle.renderOrder = 999;
+  scene.add(reticle);
+}
+
+function setActive(c){
+  if (activeController === c) return;
+  if (activeController && rayLine.parent === activeController) activeController.remove(rayLine);
+  activeController = c;
+  if (c) c.add(rayLine);
+}
+
+// ── Fade shader patcher (unchanged logic) ────────────────────────────────
+function materialFadingPatcher(shader) {
+  shader.uniforms.uFadeZ = customUniforms.uFadeZ;
+  shader.uniforms.uFadeWidth = customUniforms.uFadeWidth;
+  shader.uniforms.uEnvOpacity = { value: 1.0 };
+  shader.vertexShader = shader.vertexShader.replace(
+      'void main() {',
+      'varying vec3 vWorldPosFade;\nvoid main() {'
+  );
+  shader.vertexShader = shader.vertexShader.replace(
+      '#include <worldpos_vertex>',
+      `#include <worldpos_vertex>
+       vWorldPosFade = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+      'void main() {',
+      'uniform float uFadeZ;\nuniform float uFadeWidth;\nuniform float uEnvOpacity;\nvarying vec3 vWorldPosFade;\nvoid main() {'
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <colorspace_fragment>',
+      `#include <colorspace_fragment>
+       float fadeAlpha = 1.0 - smoothstep(uFadeZ - uFadeWidth, uFadeZ + uFadeWidth, vWorldPosFade.z);
+       fadeAlpha *= uEnvOpacity;
+       gl_FragColor = vec4(gl_FragColor.rgb, gl_FragColor.a * fadeAlpha);`
+  );
+}
+
+function startGame(){
+  buildEnvironments();
+  buildSliders();
+  buildVisualStatic();
+  updateImmersionLevel();
+  Radio.update(sliders.tuner.val);
+}
+
+function buildVisualStatic() {
+  const geo = new THREE.SphereGeometry(2.5, 32, 32);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false,
+    uniforms: customUniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime; uniform float uTuningNoise;
+      varying vec2 vUv;
+      float rand(vec2 co){ return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453); }
+      void main() {
+        vec2 uv = vUv * 100.0; uv.y += uTime * 50.0;
+        float n = rand(floor(uv));
+        float scanline = sin(vUv.y * 800.0 - uTime * 10.0) * 0.04;
+        vec3 col = vec3(n + scanline);
+        if (rand(vUv + uTime) > 0.95) col *= vec3(0.5, 1.0, 1.0);
+        if (rand(vUv - uTime) > 0.95) col *= vec3(1.0, 0.2, 0.5);
+        gl_FragColor = vec4(col, uTuningNoise * 0.5);
+      }`
+  });
+  staticDome = new THREE.Mesh(geo, mat);
+  scene.add(staticDome);
+}
+
+function buildEnvironments(){
+  environmentGroups.forEach(g => scene.remove(g));
+  environmentGroups = []; envObjects = [];
+
+  // Env 0: Synthwave
+  const env0 = createSkysphereEnv(`
+      vec3 topColor = vec3(0.02, 0.05, 0.15);
+      vec3 horizonColor = vec3(0.9, 0.2, 0.5);
+      vec3 groundColor = vec3(0.05, 0.01, 0.08);
+      float skyMix = smoothstep(-0.05, 0.25, dir.y);
+      vec3 col = mix(horizonColor, topColor, skyMix);
+      if (dir.y < 0.0) {
+          vec2 gridPos = vWorldPosFade.xz * 1.5;
+          gridPos.y += uTime * 2.0;
+          vec2 grid = abs(fract(gridPos) - 0.5);
+          float line = min(grid.x, grid.y);
+          float glow = smoothstep(0.08, 0.0, line);
+          col = mix(groundColor, vec3(0.0, 0.9, 1.0), glow * 0.7);
+      } else {
+          float sunDot = dot(dir, normalize(vec3(0.0, 0.08, -1.0)));
+          if (sunDot > 0.99) {
+              float sunGlow = smoothstep(0.99, 0.9995, sunDot);
+              float slice = step(0.5, fract(dir.y * 80.0 - uTime));
+              col = mix(col, mix(vec3(1.0, 0.5, 0.0), vec3(1.0, 0.9, 0.2), dir.y * 10.0), sunGlow * slice);
+          }
+      }
+      return col;
+  `);
+  addFloatingObjects(env0, new THREE.OctahedronGeometry(0.2, 0), 0x00ffff, 'synth');
+
+  const env1 = createSkysphereEnv(`
+      float n = fract(sin(dot(dir.xy, vec2(12.9898,78.233))) * 43758.5453);
+      vec3 col = vec3(0.01, 0.0, 0.03);
+      if (n > 0.995) col = vec3(1.0);
+      float flow = sin(dir.x * 3.0 + uTime * 0.2) * cos(dir.y * 2.0 - uTime * 0.1);
+      col += vec3(0.2, 0.0, 0.4) * smoothstep(0.2, 0.8, flow);
+      return col;
+  `);
+  addFloatingObjects(env1, new THREE.IcosahedronGeometry(0.3, 0), 0x8844ff, 'space');
+
+  const env2 = createSkysphereEnv(`
+      vec3 top = vec3(0.0, 0.3, 0.5);
+      vec3 bottom = vec3(0.0, 0.02, 0.05);
+      vec3 col = mix(bottom, top, smoothstep(-0.5, 0.5, dir.y));
+      float ray = sin(dir.x * 10.0 + uTime) * sin(dir.z * 8.0 - uTime * 0.5);
+      if (dir.y > 0.0) col += vec3(0.1, 0.2, 0.3) * smoothstep(0.5, 1.0, ray) * dir.y;
+      return col;
+  `);
+  addFloatingObjects(env2, new THREE.SphereGeometry(0.1, 16, 16), 0x88ccff, 'water');
+
+  const env3 = createSkysphereEnv(`
+      vec3 top = vec3(0.4, 0.6, 0.9);
+      vec3 mid = vec3(0.9, 0.6, 0.5);
+      vec3 bot = vec3(0.8, 0.8, 0.7);
+      vec3 col = mix(mid, top, smoothstep(0.0, 0.5, dir.y));
+      if(dir.y < 0.0) col = mix(mid, bot, smoothstep(0.0, -0.2, dir.y));
+      return col;
+  `);
+  const petalGeo = new THREE.PlaneGeometry(0.1, 0.15, 2, 2);
+  const pos = petalGeo.attributes.position.array;
+  for(let i=0; i<pos.length; i+=3) pos[i+2] = Math.sin(pos[i]*10)*0.02;
+  addFloatingObjects(env3, petalGeo, 0xffaacc, 'zen');
+
+  environmentGroups.push(env0, env1, env2, env3);
+}
+
+function createSkysphereEnv(colorLogicGLSL) {
+  const group = new THREE.Group();
+  group.userData.opacityTarget = 0.0;
+  group.userData.opacityCurrent = 0.0;
+  scene.add(group);
+
+  const geo = new THREE.SphereGeometry(40, 32, 32);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false,
+    uniforms: {
+      uFadeZ: customUniforms.uFadeZ, uFadeWidth: customUniforms.uFadeWidth,
+      uTime: customUniforms.uTime, uEnvOpacity: { value: 0.0 }
+    },
+    vertexShader: `
+      varying vec3 vWorldPosFade;
+      void main() {
+        vWorldPosFade = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uFadeZ; uniform float uFadeWidth;
+      uniform float uTime; uniform float uEnvOpacity;
+      varying vec3 vWorldPosFade;
+      vec3 getEnvColor(vec3 dir) { ${colorLogicGLSL} }
+      void main() {
+        vec3 dir = normalize(vWorldPosFade - vec3(0.0, 1.6, 0.0));
+        vec3 col = getEnvColor(dir);
+        float fadeAlpha = 1.0 - smoothstep(uFadeZ - uFadeWidth, uFadeZ + uFadeWidth, vWorldPosFade.z);
+        gl_FragColor = vec4(col, fadeAlpha * uEnvOpacity);
+      }`
+  });
+  group.add(new THREE.Mesh(geo, mat));
+  return group;
+}
+
+function addFloatingObjects(group, geometry, colorHex, type) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: colorHex,
+    metalness: type === 'space' ? 0.8 : 0.1,
+    roughness: type === 'water' ? 0.0 : 0.4,
+    transmission: (type === 'synth' || type === 'water') ? 0.8 : 0.0,
+    thickness: 0.5, transparent: true, side: THREE.DoubleSide
+  });
+  mat.onBeforeCompile = materialFadingPatcher;
+
+  for (let i = 0; i < 30; i++) {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(
+      (Math.random() - 0.5) * 20,
+      Math.random() * 8,
+      -Math.random() * 20 - 2
+    );
+    mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
+    mesh.userData = {
+      type, baseY: mesh.position.y,
+      speed: Math.random() * 1.5 + 0.5,
+      offset: Math.random() * 100,
+      rotSpeedX: (Math.random() - 0.5) * 1.5,
+      rotSpeedY: (Math.random() - 0.5) * 1.5
+    };
+    mesh.onBeforeRender = function() {
+      if (mat.userData.shader) mat.userData.shader.uniforms.uEnvOpacity.value = group.userData.opacityCurrent;
+    };
+    mat.customProgramCacheKey = function() { return type; };
+    const oldCompile = mat.onBeforeCompile;
+    mat.onBeforeCompile = function(shader) {
+      oldCompile(shader);
+      mat.userData.shader = shader;
+    };
+    group.add(mesh);
+    envObjects.push(mesh);
+  }
+}
+
+// ── Sliders: B&O precision dials on machined rails ────────────────────────
+function buildSliders(){
+  const imm = createSliderComponent(0, 1.10, -0.6, 'immersion');
+  sliders.immersion.group = imm.group;
+  sliders.immersion.knob  = imm.knob;
+  sliders.immersion.knob.position.x = 0.0;
+
+  const tun = createSliderComponent(0, 1.36, -0.6, 'tuner');
+  sliders.tuner.group = tun.group;
+  sliders.tuner.knob  = tun.knob;
+  sliders.tuner.knob.position.x = -0.4;
+}
+
+function createSliderComponent(x, y, z, type) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  scene.add(group);
+
+  // 1. Invisible hit rail — MUST stay group.children[0]
+  const rail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.16, 0.16),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  group.add(rail);
+  interactables.push(rail);
+
+  // 2. Rail housing — machined anodised bar
+  const housing = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.022, 0.022),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1b1b18, metalness: 0.7, roughness: 0.35,
+      clearcoat: 0.6, clearcoatRoughness: 0.25,
+      envMap: knobEnvMap, envMapIntensity: 0.7
+    })
+  );
+  housing.position.z = -0.006;
+  group.add(housing);
+
+  // 3. Recessed inner channel (where the puck rides)
+  const channel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0035, 0.0035, 0.88, 16),
+    new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 0.2, roughness: 0.95 })
+  );
+  channel.rotation.z = Math.PI / 2;
+  channel.position.z = 0.002;
+  group.add(channel);
+
+  // 4. Tick marks
+  const tickPositions = type === 'tuner'
+    ? [-0.4, -0.4 + 0.8/3, -0.4 + 1.6/3, 0.4]
+    : [-0.4, -0.2, 0, 0.2, 0.4];
+  tickPositions.forEach((tx, i) => {
+    const isMajor = type === 'tuner' || i === 2 || i === 0 || i === 4;
+    const tick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.0018, isMajor ? 0.016 : 0.01, 0.0025),
+      new THREE.MeshStandardMaterial({
+        color: 0xc8a86b,
+        emissive: 0xc8a86b,
+        emissiveIntensity: isMajor ? 0.6 : 0.25
+      })
+    );
+    tick.position.set(tx, 0.024, 0);
+    group.add(tick);
+  });
+
+  // 5. Knob (the dial)
+  const knob = createKnob();
+  group.add(knob);
+
+  // 6. Side label
+  const label = makeLabel(type === 'tuner' ? 'TUNE' : 'FIELD');
+  label.position.set(-0.55, 0.005, 0.001);
+  group.add(label);
+
+  return { group, rail, knob };
+}
+
+function createKnob() {
+  const grp = new THREE.Group();
+
+  // Main aluminum puck
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.052, 0.028, 64),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xd0cbc1, metalness: 0.92, roughness: 0.32,
+      clearcoat: 0.7, clearcoatRoughness: 0.25,
+      envMap: knobEnvMap, envMapIntensity: 1.1
+    })
+  );
+  base.rotation.x = Math.PI / 2;
+  grp.add(base);
+
+  // Subtle dark backside skirt
+  const skirt = new THREE.Mesh(
+    new THREE.TorusGeometry(0.052, 0.003, 8, 48),
+    new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.4, roughness: 0.6 })
+  );
+  skirt.position.z = -0.013;
+  grp.add(skirt);
+
+  // Champagne LED outer ring
+  const ledRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.055, 0.0014, 8, 64),
+    new THREE.MeshStandardMaterial({
+      color: 0xc8a86b, emissive: 0xc8a86b, emissiveIntensity: 1.6
+    })
+  );
+  ledRing.position.z = 0.013;
+  grp.add(ledRing);
+
+  // Concentric grooves on front face
+  for (let i = 0; i < 3; i++) {
+    const r = 0.017 + i * 0.011;
+    const groove = new THREE.Mesh(
+      new THREE.TorusGeometry(r, 0.00045, 6, 56),
+      new THREE.MeshStandardMaterial({ color: 0x3a3530, metalness: 0.55, roughness: 0.55 })
+    );
+    groove.position.z = 0.0145;
+    grp.add(groove);
+  }
+
+  // Center obsidian inlay
+  const dot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0085, 0.0085, 0.002, 32),
+    new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0.85, roughness: 0.15 })
+  );
+  dot.rotation.x = Math.PI / 2;
+  dot.position.z = 0.0151;
+  grp.add(dot);
+
+  return grp;
+}
+
+function makeLabel(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 64);
+  ctx.fillStyle = '#c8a86b';
+  ctx.font = '500 26px "JetBrains Mono", monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.letterSpacing = '4px';
+  ctx.fillText(text, 8, 34);
+  // Small accent dot
+  ctx.beginPath();
+  ctx.arc(8 + ctx.measureText(text).width + 12, 34, 2.5, 0, Math.PI*2);
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(0.13, 0.033),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+  );
+}
+
+function handleTriggerDown(){
+  if (isControllerSelection) return;
+  const mx = new THREE.Matrix4().identity().extractRotation(activeController.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(activeController.matrixWorld);
+  raycaster.ray.direction.set(0,0,-1).applyMatrix4(mx).normalize();
+
+  const hits = raycaster.intersectObjects(interactables, false);
+  if (hits.length > 0) {
+    const obj = hits[0].object;
+    if (obj === sliders.immersion.group.children[0]) isDragging = 'immersion';
+    else if (obj === sliders.tuner.group.children[0]) isDragging = 'tuner';
+  }
+}
+
+function handleTriggerUp(){ isDragging = null; }
+
+function updateImmersionLevel(){
+  sliders.immersion.val = (sliders.immersion.knob.position.x + 0.4) / 0.8;
+  const minBoundary = -20.0, maxBoundary = 10.0;
+  customUniforms.uFadeZ.value = minBoundary + (maxBoundary - minBoundary) * sliders.immersion.val;
+}
+
+function updateTunerLevel(){
+  sliders.tuner.val = ((sliders.tuner.knob.position.x + 0.4) / 0.8) * 3;
+  Radio.update(sliders.tuner.val);
+}
+
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.6);
+
+function render(_, frame){
+  if (!frame) return;
+  const dt = clock.getDelta(), el = clock.getElapsedTime();
+  customUniforms.uTime.value = el;
+
+  checkClap(controllers, exitXR);
+  processControllerSelection();
+
+  environmentGroups.forEach((g) => {
+    g.userData.opacityCurrent += (g.userData.opacityTarget - g.userData.opacityCurrent) * 0.1;
+    g.children[0].material.uniforms.uEnvOpacity.value = g.userData.opacityCurrent;
+    g.visible = g.userData.opacityCurrent > 0.01;
+  });
+
+  if (activeController && !isControllerSelection){
+    const mx = new THREE.Matrix4().identity().extractRotation(activeController.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(activeController.matrixWorld);
+    raycaster.ray.direction.set(0,0,-1).applyMatrix4(mx).normalize();
+
+    if (isDragging) {
+      const target = new THREE.Vector3();
+      raycaster.ray.intersectPlane(dragPlane, target);
+      if (target) {
+        const cfg = sliders[isDragging];
+        cfg.group.worldToLocal(target);
+        cfg.knob.position.x = Math.max(-0.4, Math.min(0.4, target.x));
+        if (isDragging === 'immersion') updateImmersionLevel();
+        if (isDragging === 'tuner') updateTunerLevel();
+      }
+      const knobWorldPos = new THREE.Vector3();
+      sliders[isDragging].knob.getWorldPosition(knobWorldPos);
+      const dist = raycaster.ray.origin.distanceTo(knobWorldPos);
+
+      const pa = rayLine.geometry.attributes.position.array;
+      pa[5] = -dist; rayLine.geometry.attributes.position.needsUpdate = true;
+      reticle.position.copy(knobWorldPos);
+      reticle.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+      reticle.material.color.setHex(0xe8c98a);
+      reticle.scale.setScalar(1.6);
+      reticle.visible = true;
+    } else {
+      const hits = raycaster.intersectObjects(interactables, false);
+      if (hits.length > 0) {
+        const p = hits[0];
+        const pa = rayLine.geometry.attributes.position.array;
+        pa[5] = -p.distance; rayLine.geometry.attributes.position.needsUpdate = true;
+        reticle.position.copy(p.point);
+        reticle.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+        reticle.material.color.setHex(0xc8a86b);
+        reticle.scale.setScalar(1.0);
+        reticle.visible = true;
+      } else {
+        const pa = rayLine.geometry.attributes.position.array;
+        pa[5] = -2; rayLine.geometry.attributes.position.needsUpdate = true;
+        reticle.visible = false;
+      }
+    }
+  } else if (reticle) {
+    reticle.visible = false;
+  }
+
+  envObjects.forEach(mesh => {
+    if(mesh.parent.visible) {
+      const ud = mesh.userData;
+      if (ud.type === 'synth') {
+        mesh.position.y = ud.baseY + Math.sin(el * ud.speed + ud.offset) * 0.4;
+      } else if (ud.type === 'water') {
+        mesh.position.y += dt * ud.speed * 0.5;
+        if(mesh.position.y > 5) mesh.position.y = -2;
+        mesh.position.x += Math.sin(el * ud.speed + ud.offset) * 0.01;
+      } else if (ud.type === 'zen') {
+        mesh.position.y -= dt * ud.speed * 0.3;
+        if(mesh.position.y < -2) mesh.position.y = 5;
+        mesh.rotation.x += ud.rotSpeedX * dt;
+        mesh.rotation.y += ud.rotSpeedY * dt;
+      } else if (ud.type === 'space') {
+        mesh.rotation.x += ud.rotSpeedX * dt * 0.2;
+        mesh.rotation.y += ud.rotSpeedY * dt * 0.2;
+      }
+    }
+  });
+
+  updateHUD();
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
